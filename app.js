@@ -1,4 +1,4 @@
-/* 界面逻辑：手牌输入、状态管理、渲染 */
+/* 界面逻辑：手牌输入、状态管理、实时分析、交叉验证、渲染 */
 (function () {
   'use strict';
 
@@ -6,38 +6,43 @@
   var NAMES = E.TILE_NAMES;
 
   var SUITS = [
-    { key: 'man', start: 0, count: 9, label: '万' },
-    { key: 'pin', start: 9, count: 9, label: '筒' },
-    { key: 'sou', start: 18, count: 9, label: '条' },
-    { key: 'honor', start: 27, count: 7, label: '字' }
+    { key: 'man', start: 0, count: 9 },
+    { key: 'pin', start: 9, count: 9 },
+    { key: 'sou', start: 18, count: 9 },
+    { key: 'honor', start: 27, count: 7 }
   ];
 
   var state = {
     counts: new Array(34).fill(0),
     melds: 0,
-    history: []
+    history: [],
+    discards: new Array(34).fill(0),  // 对手牌河，用于危险度
+    activeTab: 'tiles'
   };
 
-  var STORE_KEY = 'mahjong-helper-state-v1';
+  var STORE_KEY = 'mahjong-helper-state-v2';
 
   function saveState() {
     try {
-      localStorage.setItem(STORE_KEY, JSON.stringify({ counts: state.counts, melds: state.melds }));
-    } catch (e) { /* 隐私模式或禁用存储时忽略 */ }
+      localStorage.setItem(STORE_KEY, JSON.stringify({
+        counts: state.counts, melds: state.melds, discards: state.discards
+      }));
+    } catch (e) {}
   }
 
   function loadState() {
     try {
-      var raw = localStorage.getItem(STORE_KEY);
+      var raw = localStorage.getItem(STORE_KEY) || localStorage.getItem('mahjong-helper-state-v1');
       if (!raw) return;
       var data = JSON.parse(raw);
       if (Array.isArray(data.counts) && data.counts.length === 34) {
         state.counts = data.counts.map(function (n) { return Math.max(0, Math.min(4, n | 0)); });
       }
-      if (typeof data.melds === 'number' && data.melds >= 0 && data.melds <= 4) {
-        state.melds = data.melds;
+      if (typeof data.melds === 'number' && data.melds >= 0 && data.melds <= 4) state.melds = data.melds;
+      if (Array.isArray(data.discards) && data.discards.length === 34) {
+        state.discards = data.discards.map(function (n) { return Math.max(0, Math.min(4, n | 0)); });
       }
-    } catch (e) { /* 损坏的数据直接忽略 */ }
+    } catch (e) {}
   }
 
   var $ = function (id) { return document.getElementById(id); };
@@ -59,38 +64,13 @@
     if (t < 27) return { num: String((t % 9) + 1), suit: ['万', '筒', '条'][Math.floor(t / 9)] };
     return { honor: ['东', '南', '西', '北', '中', '发', '白'][t - 27] };
   }
-
-  function tileFaceHTML(t, cls) {
+  function tileFaceHTML(t) {
     var f = faceOf(t);
-    if (f.honor) {
-      return '<span class="' + (cls || '') + ' honor-char">' + f.honor + '</span>';
-    }
-    return '<span class="num ' + (cls || '') + '">' + f.num + '</span>' +
-           '<span class="suit ' + (cls || '') + '">' + f.suit + '</span>';
+    if (f.honor) return '<span class="honor-char">' + f.honor + '</span>';
+    return '<span class="num">' + f.num + '</span><span class="suit">' + f.suit + '</span>';
   }
 
-  function buildTiles() {
-    SUITS.forEach(function (s) {
-      var box = document.querySelector('.tiles[data-suit="' + s.key + '"]');
-      if (!box) return;
-      for (var i = 0; i < s.count; i++) {
-        var t = s.start + i;
-        var b = document.createElement('button');
-        b.type = 'button';
-        b.className = 'tile suit-' + s.key;
-        b.dataset.tile = String(t);
-        b.setAttribute('aria-label', '加一张 ' + NAMES[t]);
-        b.innerHTML = tileFaceHTML(t) + '<span class="badge"></span>';
-        b.addEventListener('click', (function (tile) {
-          return function () { addTile(tile); };
-        })(t));
-        box.appendChild(b);
-      }
-    });
-  }
-
-
-  /* 文本批量输入：支持 123456789万123筒5筒、东东东、1m 2p 3s、12345（默认万） */
+  /* ---------- 批量文本解析 ---------- */
   function parseHandText(text) {
     var c = new Array(34).fill(0);
     var errs = [];
@@ -118,16 +98,22 @@
         var base = -1;
         if (next && suitBase(next) >= 0) {
           base = suitBase(next); j++;
-        } else if (next && /[mpsz]/i.test(next)) {
+          for (var k = 0; k < digits.length; k++) {
+            var d = Number(digits[k]);
+            if (d >= 1 && d <= 9) c[base + d - 1]++;
+            else errs.push(d);
+          }
+          i = j;
+          continue;
+        }
+        if (next && /[mpsz]/i.test(next)) {
           var lb = latinBase[next.toLowerCase()];
-          // 1m 2p 3s 是单张：只取最后一位作为点数，前面数字各自按单张拆
           if (digits.length === 1) {
             var v = Number(digits);
             if (lb === 27) { if (v >= 1 && v <= 7) c[27 + v - 1]++; else errs.push(digits + next); }
             else if (v >= 1 && v <= 9) c[lb + v - 1]++;
             else errs.push(digits + next);
           } else {
-            // 多个数字后接字母，例如 123m 视为 1m 2m 3m
             for (var q = 0; q < digits.length; q++) {
               var v2 = Number(digits[q]);
               if (lb === 27) { if (v2 >= 1 && v2 <= 7) c[27 + v2 - 1]++; }
@@ -136,13 +122,12 @@
           }
           i = j + 1;
           continue;
-        } else {
-          base = 0; // 裸数字默认万
         }
-        for (var k = 0; k < digits.length; k++) {
-          var d = Number(digits[k]);
-          if (d >= 1 && d <= 9) c[base + d - 1]++;
-          else errs.push(d);
+        base = 0;
+        for (var m = 0; m < digits.length; m++) {
+          var dm = Number(digits[m]);
+          if (dm >= 1 && dm <= 9) c[base + dm - 1]++;
+          else errs.push(dm);
         }
         i = j;
         continue;
@@ -150,7 +135,6 @@
 
       if (honorMap[ch] !== undefined) { c[honorMap[ch]]++; i++; continue; }
 
-      // 未识别：吃掉连续的非数字非字牌垃圾作为一个错误 token
       var st = i;
       while (i < n && !/[0-9]/.test(src[i]) && honorMap[src[i]] === undefined && !/[\s,，、;；]/.test(src[i])) i++;
       errs.push(src.slice(st, i));
@@ -164,70 +148,53 @@
     return { counts: c, total: total, errs: errs };
   }
 
+  function showParseMsg(msg) {
+    var el = $('parseMsg');
+    if (!el) return;
+    el.textContent = msg;
+    el.style.display = msg ? 'block' : 'none';
+  }
+
   function applyHandText() {
     var input = $('handInput');
-    if (!input) return;
     var r = parseHandText(input.value);
-    if (r.errs.length) {
-      $('parseMsg').textContent = '没认出来：' + r.errs.join('、');
-      $('parseMsg').style.display = 'block';
-      return;
-    }
-    if (r.total === 0) {
-      $('parseMsg').textContent = '先输入手牌，例如 123456789万123筒5筒';
-      $('parseMsg').style.display = 'block';
-      return;
-    }
+    if (r.errs.length) { showParseMsg('没认出来：' + r.errs.join('、')); return; }
+    if (r.total === 0) { showParseMsg('先输入手牌，例如 123456789万123筒5筒'); return; }
     var cap = need() + 1;
-    if (r.total > cap) {
-      $('parseMsg').textContent = '共 ' + r.total + ' 张，超过上限 ' + cap + ' 张，已截断';
-      $('parseMsg').style.display = 'block';
-    } else {
-      $('parseMsg').style.display = 'none';
-    }
     state.counts = r.counts;
-    // 超出上限时从后往前裁
     var t = 33;
     while (handTotal() > cap && t >= 0) {
       while (state.counts[t] > 0 && handTotal() > cap) state.counts[t]--;
       t--;
     }
+    if (r.total > cap) showParseMsg('共 ' + r.total + ' 张，超过上限 ' + cap + ' 张，已截断');
+    else showParseMsg('');
     state.history.push({ type: 'bulk' });
     input.value = '';
     render();
   }
 
-
   function applyDraw() {
     var input = $('handInput');
-    if (!input) return;
     var r = parseHandText(input.value);
     if (r.total !== 1) {
-      $('parseMsg').textContent = r.total === 0 ? '输入一张牌，比如 5筒 或 东' : '一次只摸一张';
-      $('parseMsg').style.display = 'block';
+      showParseMsg(r.total === 0 ? '输入一张牌，比如 5筒 或 东' : '一次只摸一张');
       return;
     }
     var cap = need() + 1;
-    if (handTotal() >= cap) {
-      $('parseMsg').textContent = '手牌已经 ' + handTotal() + ' 张，先打出一张再摸';
-      $('parseMsg').style.display = 'block';
-      return;
-    }
+    if (handTotal() >= cap) { showParseMsg('手牌已经 ' + handTotal() + ' 张，先打出一张再摸'); return; }
     var tile = -1;
     for (var t = 0; t < 34; t++) if (r.counts[t] > 0) { tile = t; break; }
     if (tile < 0) return;
-    if (state.counts[tile] >= 4) {
-      $('parseMsg').textContent = NAMES[tile] + ' 已有 4 张';
-      $('parseMsg').style.display = 'block';
-      return;
-    }
+    if (state.counts[tile] >= 4) { showParseMsg(NAMES[tile] + ' 已有 4 张'); return; }
     state.counts[tile]++;
     state.history.push({ type: 'add', tile: tile });
     input.value = '';
-    $('parseMsg').style.display = 'none';
+    showParseMsg('');
     render();
   }
 
+  /* ---------- 手牌操作 ---------- */
   function addTile(t) {
     if (state.counts[t] >= 4) return;
     if (handTotal() >= need() + 1) return;
@@ -235,43 +202,53 @@
     state.history.push({ type: 'add', tile: t });
     render();
   }
-
   function removeTile(t) {
     if (state.counts[t] <= 0) return;
     state.counts[t]--;
     state.history.push({ type: 'rem', tile: t });
     render();
   }
-
-  function toggleTile(t) {
-    if (state.counts[t] > 0) removeTile(t);
-    else addTile(t);
-  }
-
   function undo() {
     var h = state.history.pop();
     if (!h) return;
     if (h.type === 'add') state.counts[h.tile]--;
     else if (h.type === 'rem') state.counts[h.tile]++;
-    // bulk 无法回退，跳过
     render();
   }
-
   function clearAll() {
     state.counts = new Array(34).fill(0);
     state.history = [];
     render();
   }
-
   function setMelds(n) {
     state.melds = n;
-    // 副露变多时手牌上限变成 need()（等摸牌状态）；超出的牌从末尾移除
     while (handTotal() > need()) {
       for (var t = 33; t >= 0; t--) {
         if (state.counts[t] > 0) { state.counts[t]--; break; }
       }
     }
     render();
+  }
+
+  /* ---------- 渲染 ---------- */
+  function buildTiles() {
+    SUITS.forEach(function (s) {
+      var box = document.querySelector('.tiles[data-suit="' + s.key + '"]');
+      if (!box) return;
+      for (var i = 0; i < s.count; i++) {
+        var t = s.start + i;
+        var b = document.createElement('button');
+        b.type = 'button';
+        b.className = 'tile suit-' + s.key;
+        b.dataset.tile = String(t);
+        b.setAttribute('aria-label', '加一张 ' + NAMES[t]);
+        b.innerHTML = tileFaceHTML(t) + '<span class="badge"></span>';
+        b.addEventListener('click', (function (tile) {
+          return function () { addTile(tile); };
+        })(t));
+        box.appendChild(b);
+      }
+    });
   }
 
   function renderTiles() {
@@ -304,6 +281,7 @@
   }
 
   function pillList(tiles) {
+    if (!tiles.length) return '<span class="muted">无</span>';
     return '<div class="wait-list">' + tiles.map(function (x) {
       return '<span class="wait-pill">' + NAMES[x.tile] + ' ×' + x.count + '</span>';
     }).join('') + '</div>';
@@ -315,7 +293,10 @@
     var needN = need();
 
     if (total === 0) {
-      box.innerHTML = '<div class="muted">先点上面的牌，把手里的牌输进来。</div>';
+      box.innerHTML = '<div class="empty-state">' +
+        '<div class="empty-icon">🀄</div>' +
+        '<div class="empty-title">还没输入手牌</div>' +
+        '<div class="muted">在上面一次性输入整副手牌，或点牌加入</div></div>';
       return;
     }
 
@@ -327,45 +308,44 @@
 
     var sh = E.shantenAll(state.counts, state.melds);
     var is14 = total === needN + 1;
-    var html = '<div class="result-head">';
+    var html = '';
 
     if (sh === -1) {
-      html += '<div class="metric"><span class="k">状态</span><span class="v ok">已和牌</span></div>';
-      html += '</div>';
+      html += '<div class="result-head"><div class="metric"><span class="k">状态</span>' +
+        '<span class="v ok">已和牌</span></div></div>';
       box.innerHTML = html;
       return;
     }
 
-    html += '<div class="metric"><span class="k">向听</span><span class="v ' + (sh === 0 ? 'ok' : '') + '">' + sh + '</span></div>';
+    html += '<div class="result-head">' +
+      '<div class="metric"><span class="k">向听</span><span class="v ' + (sh === 0 ? 'ok' : '') + '">' + sh + '</span></div>';
 
     if (!is14) {
       var u = E.ukeire(state.counts, state.melds, sh);
       html += '<div class="metric"><span class="k">进张</span><span class="v">' + u.total + '</span></div>';
-      html += '<div class="metric"><span class="k">状态</span><span class="v" style="font-size:16px">' +
-        (sh === 0 ? '听牌' : sh === 1 ? '听牌前一步' : '还差 ' + sh + ' 步') + '</span></div>';
-      html += '</div>';
+      html += '<div class="metric"><span class="k">状态</span><span class="v state-label">' +
+        (sh === 0 ? '听牌' : sh === 1 ? '听牌前一步' : '还差 ' + sh + ' 步') + '</span></div></div>';
+
       if (sh === 0) {
         var w = E.waits(state.counts, state.melds);
-        html += '<div class="muted" style="margin-top:4px">听这些牌：</div>' + pillList(w);
+        html += '<div class="sub-label">听这些牌</div>' + pillList(w);
       } else {
-        html += '<div class="muted" style="margin-top:4px">能推进手牌的有效牌：</div>' + pillList(u.tiles);
+        html += '<div class="sub-label">能推进手牌的有效牌</div>' + pillList(u.tiles);
       }
     } else {
-      var rec = E.recommend(state.counts, state.melds);
-      html += '</div>';
-      html += '<div class="muted" style="margin-bottom:4px">打哪张（从优到劣）：</div>';
+      var rec = E.recommendWithDanger(state.counts, state.melds, state.discards);
+      html += '<div class="metric"><span class="k">打后</span><span class="v state-label">' +
+        rec[0].sh + ' 向听</span></div></div>';
+      html += '<div class="sub-label">打哪张（综合评分排序）</div>';
       html += '<div class="discard-list">';
       rec.slice(0, 8).forEach(function (r, i) {
-        var f = faceOf(r.tile);
+        var dangerCls = r.danger >= 8 ? 'danger-hi' : r.danger >= 6 ? 'danger-mid' : 'danger-lo';
         html += '<button type="button" class="discard-row' + (i === 0 ? ' best' : '') + '" data-discard="' + r.tile + '">';
-        html += '<span class="d-left"><span class="mini suit-' + suitOf(r.tile) + '">' +
-          (f.honor ? '<span class="honor-char">' + f.honor + '</span>' : '<span class="num">' + f.num + '</span><span class="suit">' + f.suit + '</span>') +
-          '</span>打 ' + NAMES[r.tile] + (i === 0 ? '<span class="badge-rec">推荐</span>' : '') + '</span>';
-        html += '<span class="d-right">' + r.sh + ' 向听 · 进张 ' + r.uke.total;
-        if (r.sh === 0 && r.waits.length) {
-          html += '<br>听 ' + r.waits.map(function (x) { return NAMES[x.tile] + '×' + x.count; }).join('、');
-        }
-        html += '</span></button>';
+        html += '<span class="d-left"><span class="mini suit-' + suitOf(r.tile) + '">' + tileFaceHTML(r.tile) + '</span>' +
+          '打 ' + NAMES[r.tile] + (i === 0 ? '<span class="badge-rec">推荐</span>' : '') + '</span>';
+        html += '<span class="d-right"><span class="stat-line">' + r.sh + ' 向听 · 进张 ' + r.uke.total + '</span>' +
+          '<span class="stat-line ' + dangerCls + '">危险 ' + r.danger + '/10</span></span>';
+        html += '</button>';
       });
       html += '</div>';
     }
@@ -373,12 +353,33 @@
     box.innerHTML = html;
   }
 
-  function bindDiscardButtons() {
-    document.querySelectorAll('[data-discard]').forEach(function (b) {
-      b.addEventListener('click', function () {
-        removeTile(Number(b.dataset.discard));
-      });
-    });
+  function renderVerify() {
+    var body = $('verifyBody');
+    var stateEl = $('verifyState');
+    var total = handTotal();
+
+    if (total === 0 || (total !== need() && total !== need() + 1)) {
+      body.innerHTML = '<div class="muted">输入完整手牌后开始交叉验证。</div>';
+      stateEl.textContent = '待验证';
+      stateEl.className = 'verify-state idle';
+      return;
+    }
+
+    var v = E.verifyShanten(state.counts, state.melds);
+    if (v.ok) {
+      stateEl.textContent = '✓ 一致';
+      stateEl.className = 'verify-state ok';
+      body.innerHTML = '<div class="verify-grid">' +
+        '<div class="verify-item"><span class="v-label">算法 A（回溯）</span><span class="v-num">' + v.fast + '</span></div>' +
+        '<div class="verify-item"><span class="v-label">算法 B（枚举）</span><span class="v-num">' + v.brute + '</span></div>' +
+        '<div class="verify-item"><span class="v-label">差值</span><span class="v-num">' + v.delta + '</span></div>' +
+        '</div>';
+    } else {
+      stateEl.textContent = '⚠ 不一致';
+      stateEl.className = 'verify-state warn';
+      body.innerHTML = '<div class="warn-box">两套算法结果不一致：A=' + v.fast + '，B=' + v.brute +
+        '。已采用较小值 ' + Math.min(v.fast, v.brute) + ' 作为结果。</div>';
+    }
   }
 
   function render() {
@@ -386,10 +387,20 @@
     document.querySelectorAll('#meldSeg button').forEach(function (b) {
       b.setAttribute('aria-pressed', String(Number(b.dataset.meld) === state.melds));
     });
+    document.querySelectorAll('#inputTabs button').forEach(function (b) {
+      var on = b.dataset.tab === state.activeTab;
+      b.setAttribute('aria-pressed', String(on));
+    });
+    var tilesTab = $('tab-tiles'), trayTab = $('tab-tray');
+    if (tilesTab) tilesTab.hidden = state.activeTab !== 'tiles';
+    if (trayTab) trayTab.hidden = state.activeTab !== 'tray';
     renderTiles();
     renderTray();
     renderResult();
-    bindDiscardButtons();
+    renderVerify();
+    document.querySelectorAll('[data-discard]').forEach(function (b) {
+      b.addEventListener('click', function () { removeTile(Number(b.dataset.discard)); });
+    });
     saveState();
   }
 
@@ -399,21 +410,18 @@
   document.querySelectorAll('#meldSeg button').forEach(function (b) {
     b.addEventListener('click', function () { setMelds(Number(b.dataset.meld)); });
   });
+  document.querySelectorAll('#inputTabs button').forEach(function (b) {
+    b.addEventListener('click', function () { state.activeTab = b.dataset.tab; render(); });
+  });
   $('undoBtn').addEventListener('click', undo);
   $('clearBtn').addEventListener('click', clearAll);
   if ($('handApply')) $('handApply').addEventListener('click', applyHandText);
   if ($('handDraw')) $('handDraw').addEventListener('click', applyDraw);
-  if ($('handInput')) $('handInput').addEventListener('input', function () {
-    var v = this.value.trim();
-    var r = parseHandText(v);
-    if (r.total === 1 && r.errs.length === 0 && v.length > 0) {
-      // 只输了一张牌时自动当作摸牌
-      setTimeout(function () { if ($('handInput').value.trim() === v) applyDraw(); }, 450);
-    }
-  });
-  if ($('handInput')) $('handInput').addEventListener('keydown', function (e) {
-    if (e.key === 'Enter') { e.preventDefault(); applyHandText(); }
-  });
+  if ($('handInput')) {
+    $('handInput').addEventListener('keydown', function (e) {
+      if (e.key === 'Enter') { e.preventDefault(); applyHandText(); }
+    });
+  }
 
   render();
 })();

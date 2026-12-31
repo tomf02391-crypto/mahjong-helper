@@ -502,3 +502,76 @@ footer {
   border: 1px solid color-mix(in srgb, var(--warn) 40%, var(--border));
   font-size: 13px;
 }
+
+/* ---------- 新 UI 组件 ---------- */
+.brand { display: flex; align-items: center; gap: 10px; }
+.brand-mark {
+  width: 38px; height: 38px; border-radius: 10px;
+  display: flex; align-items: center; justify-content: center;
+  background: var(--accent); color: var(--accent-ink);
+  font-size: 18px; font-weight: 700;
+}
+.live-badge {
+  font-size: 12px; font-weight: 600; color: var(--ok);
+  padding: 3px 10px; border-radius: 999px;
+  background: color-mix(in srgb, var(--ok) 14%, transparent);
+}
+.label-wrap { display: flex; flex-direction: column; }
+.label-sub { font-size: 11px; color: var(--muted); }
+.counter { font-variant-numeric: tabular-nums; font-weight: 600; }
+
+.bulk-field { display: flex; gap: 8px; }
+.bulk-field input {
+  flex: 1; min-height: 46px; padding: 8px 12px;
+  border: 1px solid var(--border); border-radius: 10px;
+  background: var(--tile-bg); color: var(--ink); font-size: 15px;
+}
+.bulk-field input:focus { border-color: var(--accent); outline: none; box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 25%, transparent); }
+.bulk-go {
+  flex: 0 0 auto; padding: 0 16px; border-radius: 10px;
+  background: var(--accent); color: var(--accent-ink);
+  border: 1px solid var(--accent); font-weight: 600;
+}
+.bulk-sub { display: flex; align-items: center; gap: 8px; margin-top: 8px; }
+.mini-btn {
+  flex: 0 0 auto; padding: 8px 14px; min-height: 40px;
+  border-radius: 10px; border: 1px solid var(--border);
+  background: var(--surface-2); font-weight: 600; font-size: 13px;
+}
+
+.tabs { display: flex; gap: 6px; margin: 12px 0 4px; }
+.tabs button {
+  flex: 1; min-height: 40px; border-radius: 9px;
+  border: 1px solid var(--border); background: var(--surface-2);
+  font-weight: 600; font-size: 13px;
+}
+.tabs button[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+
+.empty-state { text-align: center; padding: 20px 0; }
+.empty-icon { font-size: 40px; margin-bottom: 8px; }
+.empty-title { font-size: 15px; font-weight: 600; margin-bottom: 4px; }
+
+.sub-label { font-size: 12px; color: var(--muted); margin-top: 10px; }
+
+.state-label { font-size: 16px; line-height: 1.2; }
+
+.discard-row { display: flex; flex-direction: column; gap: 4px; }
+.discard-row .d-left { justify-content: flex-start; }
+.discard-row .d-right { display: flex; justify-content: space-between; gap: 8px; }
+.stat-line { white-space: nowrap; }
+.danger-hi { color: var(--danger); font-weight: 700; }
+.danger-mid { color: var(--warn); }
+.danger-lo { color: var(--ok); }
+
+.verify-state { font-size: 12px; font-weight: 700; padding: 2px 8px; border-radius: 999px; }
+.verify-state.idle { color: var(--muted); background: var(--surface-2); }
+.verify-state.ok { color: var(--ok); background: color-mix(in srgb, var(--ok) 14%, transparent); }
+.verify-state.warn { color: var(--warn); background: color-mix(in srgb, var(--warn) 16%, transparent); }
+
+.verify-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.verify-item {
+  display: flex; flex-direction: column; gap: 2px;
+  padding: 8px; border-radius: 8px; background: var(--surface-2);
+  font-size: 12px; color: var(--muted);
+}
+.v-num { font-size: 18px; font-weight: 700; color: var(--ink); font-variant-numeric: tabular-nums; }
