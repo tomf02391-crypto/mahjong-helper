@@ -10,87 +10,94 @@
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%23146c55'/%3E%3Ctext x='16' y='23' font-size='18' font-family='sans-serif' text-anchor='middle' fill='%23fff'%3E麻%3C/text%3E%3C/svg%3E">
 </head>
 <body>
-<div class="wrap">
+<div class="wrap" id="app">
   <header class="top">
     <div class="brand">
       <span class="brand-mark" aria-hidden="true">麻</span>
-      <div>
+      <div class="brand-text">
         <h1>麻将算牌助手</h1>
         <span class="sub">实时分析 · 交叉验证 · 离线可用</span>
       </div>
     </div>
-    <span class="live-badge" id="liveBadge">● 实时</span>
+    <span class="live-badge" id="liveBadge"><i></i>实时</span>
   </header>
 
-  <section class="card card-meld" aria-label="副露设置">
-    <div class="meld-row">
-      <div class="label-wrap">
-        <span class="label">已副露</span>
-        <span class="label-sub">碰 / 杠 / 吃</span>
-      </div>
-      <div class="seg" id="meldSeg" role="group" aria-label="副露组数">
-        <button type="button" data-meld="0" aria-pressed="true">0</button>
-        <button type="button" data-meld="1" aria-pressed="false">1</button>
-        <button type="button" data-meld="2" aria-pressed="false">2</button>
-        <button type="button" data-meld="3" aria-pressed="false">3</button>
-        <button type="button" data-meld="4" aria-pressed="false">4</button>
-      </div>
-    </div>
-  </section>
+  <main class="layout">
+    <!-- 左列 / 上区：输入 -->
+    <section class="col-input">
+      <section class="card card-meld" aria-label="副露设置">
+        <div class="meld-row">
+          <div class="label-wrap">
+            <span class="label">已副露</span>
+            <span class="label-sub">碰 / 杠 / 吃</span>
+          </div>
+          <div class="seg" id="meldSeg" role="group" aria-label="副露组数">
+            <button type="button" data-meld="0" aria-pressed="true">0</button>
+            <button type="button" data-meld="1" aria-pressed="false">1</button>
+            <button type="button" data-meld="2" aria-pressed="false">2</button>
+            <button type="button" data-meld="3" aria-pressed="false">3</button>
+            <button type="button" data-meld="4" aria-pressed="false">4</button>
+          </div>
+        </div>
+      </section>
 
-  <section class="card card-input" aria-label="输入手牌">
-    <div class="card-title">
-      <b>输入手牌</b>
-      <span class="counter" id="handCounter">0 / 13 张</span>
-    </div>
+      <section class="card card-input" aria-label="输入手牌">
+        <div class="card-title">
+          <b>输入手牌</b>
+          <span class="counter" id="handCounter">0 / 13 张</span>
+        </div>
 
-    <div class="bulk">
-      <div class="bulk-field">
-        <input id="handInput" type="text" inputmode="text" autocomplete="off" autocapitalize="off" spellcheck="false"
-               placeholder="整手输入：123456789万123筒5筒 或 东东东">
-        <button type="button" id="handApply" class="bulk-go">整手填入</button>
-      </div>
-      <div class="bulk-sub">
-        <button type="button" id="handDraw" class="mini-btn">摸到一张</button>
-        <span class="hint">开局一句话填入整副手牌；之后每摸一张，把牌打进来即可。</span>
-      </div>
-      <div class="parse-msg" id="parseMsg" style="display:none"></div>
-    </div>
+        <div class="bulk">
+          <div class="bulk-field">
+            <input id="handInput" type="text" inputmode="text" autocomplete="off" autocapitalize="off" spellcheck="false"
+                   placeholder="整手输入：123456789万123筒5筒 或 东东东">
+            <button type="button" id="handApply" class="bulk-go">填入</button>
+          </div>
+          <div class="bulk-sub">
+            <button type="button" id="handDraw" class="mini-btn">摸到一张</button>
+            <span class="hint">开局一句话填入整副手牌；之后每摸一张，把牌打进来即可。</span>
+          </div>
+          <div class="parse-msg" id="parseMsg" style="display:none"></div>
+        </div>
 
-    <div class="tabs" id="inputTabs">
-      <button type="button" data-tab="tiles" aria-pressed="true">点牌</button>
-      <button type="button" data-tab="tray" aria-pressed="false">看手牌</button>
-    </div>
+        <div class="tabs" id="inputTabs">
+          <button type="button" data-tab="tiles" aria-pressed="true">点牌</button>
+          <button type="button" data-tab="tray" aria-pressed="false">看手牌</button>
+        </div>
 
-    <div id="tab-tiles">
-      <div class="suit-row" id="rowMan"><span class="suit-tag">万</span><div class="tiles" data-suit="man"></div></div>
-      <div class="suit-row" id="rowPin"><span class="suit-tag">筒</span><div class="tiles" data-suit="pin"></div></div>
-      <div class="suit-row" id="rowSou"><span class="suit-tag">条</span><div class="tiles" data-suit="sou"></div></div>
-      <div class="suit-row honor" id="rowHonor"><span class="suit-tag">字</span><div class="tiles" data-suit="honor"></div></div>
-      <div class="hint">点一下加一张，点下面的手牌直接删掉。</div>
-    </div>
+        <div id="tab-tiles">
+          <div class="suit-row" id="rowMan"><span class="suit-tag">万</span><div class="tiles" data-suit="man"></div></div>
+          <div class="suit-row" id="rowPin"><span class="suit-tag">筒</span><div class="tiles" data-suit="pin"></div></div>
+          <div class="suit-row" id="rowSou"><span class="suit-tag">条</span><div class="tiles" data-suit="sou"></div></div>
+          <div class="suit-row honor" id="rowHonor"><span class="suit-tag">字</span><div class="tiles" data-suit="honor"></div></div>
+        </div>
 
-    <div id="tab-tray" hidden>
-      <div class="tray" id="tray" aria-label="当前手牌"></div>
-    </div>
+        <div id="tab-tray" hidden>
+          <div class="tray" id="tray" aria-label="当前手牌"></div>
+        </div>
 
-    <div class="actions">
-      <button type="button" id="undoBtn">撤销</button>
-      <button type="button" id="clearBtn">清空</button>
-    </div>
-  </section>
+        <div class="actions">
+          <button type="button" id="undoBtn">撤销</button>
+          <button type="button" id="clearBtn">清空</button>
+        </div>
+      </section>
+    </section>
 
-  <section class="card card-result" id="resultCard" aria-live="polite">
-    <div id="result"></div>
-  </section>
+    <!-- 右列：分析 -->
+    <section class="col-analysis">
+      <section class="card card-result" id="resultCard" aria-live="polite">
+        <div id="result"></div>
+      </section>
 
-  <section class="card card-verify" id="verifyCard">
-    <div class="card-title">
-      <b>交叉验证</b>
-      <span class="verify-state" id="verifyState">—</span>
-    </div>
-    <div id="verifyBody"></div>
-  </section>
+      <section class="card card-verify" id="verifyCard">
+        <div class="card-title">
+          <b>交叉验证</b>
+          <span class="verify-state" id="verifyState">—</span>
+        </div>
+        <div id="verifyBody"></div>
+      </section>
+    </section>
+  </main>
 
   <details class="help">
     <summary>怎么用 / 算法说明</summary>
