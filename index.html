@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#146c55">
+<title>麻将算牌助手</title>
+<meta name="description" content="输入手牌，实时计算向听数、听牌张数与舍牌建议。纯前端、离线可用。">
+<link rel="stylesheet" href="styles.css">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%23146c55'/%3E%3Ctext x='16' y='23' font-size='18' font-family='sans-serif' text-anchor='middle' fill='%23fff'%3E麻%3C/text%3E%3C/svg%3E">
+</head>
+<body>
+<div class="wrap">
+  <header class="top">
+    <h1>麻将算牌助手</h1>
+    <span class="sub">纯前端 · 离线可用</span>
+  </header>
+
+  <section class="card" aria-label="副露设置">
+    <div class="meld-row">
+      <span class="label">已副露（碰 / 杠 / 吃）</span>
+      <div class="seg" id="meldSeg" role="group" aria-label="副露组数">
+        <button type="button" data-meld="0" aria-pressed="true">0 组</button>
+        <button type="button" data-meld="1" aria-pressed="false">1 组</button>
+        <button type="button" data-meld="2" aria-pressed="false">2 组</button>
+        <button type="button" data-meld="3" aria-pressed="false">3 组</button>
+        <button type="button" data-meld="4" aria-pressed="false">4 组</button>
+      </div>
+    </div>
+  </section>
+
+  <section class="card" aria-label="输入手牌">
+    <div class="card-title">
+      <b>点牌加入手牌</b>
+      <span id="handCounter">0 / 13 张</span>
+    </div>
+
+    <div class="suit-row" id="rowMan">
+      <span class="suit-tag">万</span>
+      <div class="tiles" data-suit="man"></div>
+    </div>
+    <div class="suit-row" id="rowPin">
+      <span class="suit-tag">筒</span>
+      <div class="tiles" data-suit="pin"></div>
+    </div>
+    <div class="suit-row" id="rowSou">
+      <span class="suit-tag">条</span>
+      <div class="tiles" data-suit="sou"></div>
+    </div>
+    <div class="suit-row honor" id="rowHonor">
+      <span class="suit-tag">字</span>
+      <div class="tiles" data-suit="honor"></div>
+    </div>
+
+    <div class="hint">点一下加一张，再点同一张减一张；也可以点下面的手牌直接删掉。</div>
+
+    <div class="tray" id="tray" aria-label="当前手牌"></div>
+
+    <div class="actions">
+      <button type="button" id="undoBtn">撤销</button>
+      <button type="button" id="clearBtn">清空</button>
+    </div>
+  </section>
+
+  <section class="card" id="resultCard" aria-live="polite">
+    <div id="result"></div>
+  </section>
+
+  <details class="help">
+    <summary>怎么用 / 算法说明</summary>
+    <dl>
+      <dt>向听</dt>
+      <dd>距离和牌还差几步。数字越小越好，0 表示已经听牌。</dd>
+      <dt>进张</dt>
+      <dd>能让向听数下降的牌，以及它们的剩张数（只扣了自己手里的牌）。</dd>
+      <dt>舍牌建议</dt>
+      <dd>14 张时，逐张试打后看向听和进张，排第一的通常是最优。</dd>
+      <dt>副露</dt>
+      <dd>碰、杠、吃都算一组，每多一组，手牌少 3 张。</dd>
+      <dt>规则范围</dt>
+      <dd>标准型（4 面子 + 1 对将）、七对、十三幺；不算番数、不处理宝牌和役种。</dd>
+    </dl>
+  </details>
+
+  <footer>离线可用，数据只存在你自己的浏览器里。</footer>
+</div>
+
+<script src="engine.js"></script>
+<script src="app.js"></script>
+<script>
+  if ('serviceWorker' in navigator && location.protocol.indexOf('http') === 0) {
+    window.addEventListener('load', function () {
+      navigator.serviceWorker.register('./sw.js').catch(function () {});
+    });
+  }
+</script>
+</body>
+</html>
