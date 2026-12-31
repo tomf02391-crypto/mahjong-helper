@@ -1,5 +1,5 @@
-/* 离线缓存：首次访问后，断网也能打开 */
-var CACHE = 'mahjong-helper-v1';
+/* 离线缓存：网络优先，失败回退缓存；升级时自动清旧缓存 */
+var CACHE = 'mahjong-helper-v3';
 var ASSETS = [
   './',
   './index.html',
@@ -12,7 +12,11 @@ var ASSETS = [
 
 self.addEventListener('install', function (event) {
   event.waitUntil(
-    caches.open(CACHE).then(function (cache) { return cache.addAll(ASSETS); })
+    caches.open(CACHE).then(function (cache) {
+      return cache.addAll(ASSETS.map(function (url) {
+        return new Request(url, { cache: 'reload' });
+      })).catch(function () { /* 单个资源失败不阻塞安装 */ });
+    })
   );
   self.skipWaiting();
 });
@@ -31,14 +35,15 @@ self.addEventListener('activate', function (event) {
 self.addEventListener('fetch', function (event) {
   if (event.request.method !== 'GET') return;
   event.respondWith(
-    caches.match(event.request).then(function (hit) {
-      if (hit) return hit;
-      return fetch(event.request).then(function (res) {
+    fetch(event.request).then(function (res) {
+      if (res && res.ok && res.type === 'basic') {
         var copy = res.clone();
         caches.open(CACHE).then(function (cache) { cache.put(event.request, copy); });
-        return res;
-      }).catch(function () {
-        return caches.match('./index.html');
+      }
+      return res;
+    }).catch(function () {
+      return caches.match(event.request).then(function (hit) {
+        return hit || caches.match('./index.html');
       });
     })
   );
