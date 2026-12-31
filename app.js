@@ -89,6 +89,145 @@
     });
   }
 
+
+  /* 文本批量输入：支持 123456789万123筒5筒、东东东、1m 2p 3s、12345（默认万） */
+  function parseHandText(text) {
+    var c = new Array(34).fill(0);
+    var errs = [];
+    var src = String(text || '').trim();
+    var honorMap = { '东': 27, '南': 28, '西': 29, '北': 30, '中': 31, '发': 32, '白': 33 };
+    var latinBase = { m: 0, p: 9, s: 18, z: 27 };
+    var i = 0, n = src.length;
+
+    function suitBase(ch) {
+      if (ch === '万') return 0;
+      if (ch === '筒') return 9;
+      if (ch === '条') return 18;
+      return -1;
+    }
+
+    while (i < n) {
+      var ch = src[i];
+      if (/[\s,，、;；]/.test(ch)) { i++; continue; }
+
+      if (/[0-9]/.test(ch)) {
+        var j = i;
+        while (j < n && /[0-9]/.test(src[j])) j++;
+        var digits = src.slice(i, j);
+        var next = src[j];
+        var base = -1;
+        if (next && suitBase(next) >= 0) {
+          base = suitBase(next); j++;
+        } else if (next && /[mpsz]/i.test(next)) {
+          var lb = latinBase[next.toLowerCase()];
+          // 1m 2p 3s 是单张：只取最后一位作为点数，前面数字各自按单张拆
+          if (digits.length === 1) {
+            var v = Number(digits);
+            if (lb === 27) { if (v >= 1 && v <= 7) c[27 + v - 1]++; else errs.push(digits + next); }
+            else if (v >= 1 && v <= 9) c[lb + v - 1]++;
+            else errs.push(digits + next);
+          } else {
+            // 多个数字后接字母，例如 123m 视为 1m 2m 3m
+            for (var q = 0; q < digits.length; q++) {
+              var v2 = Number(digits[q]);
+              if (lb === 27) { if (v2 >= 1 && v2 <= 7) c[27 + v2 - 1]++; }
+              else if (v2 >= 1 && v2 <= 9) c[lb + v2 - 1]++;
+            }
+          }
+          i = j + 1;
+          continue;
+        } else {
+          base = 0; // 裸数字默认万
+        }
+        for (var k = 0; k < digits.length; k++) {
+          var d = Number(digits[k]);
+          if (d >= 1 && d <= 9) c[base + d - 1]++;
+          else errs.push(d);
+        }
+        i = j;
+        continue;
+      }
+
+      if (honorMap[ch] !== undefined) { c[honorMap[ch]]++; i++; continue; }
+
+      // 未识别：吃掉连续的非数字非字牌垃圾作为一个错误 token
+      var st = i;
+      while (i < n && !/[0-9]/.test(src[i]) && honorMap[src[i]] === undefined && !/[\s,，、;；]/.test(src[i])) i++;
+      errs.push(src.slice(st, i));
+    }
+
+    var total = 0;
+    for (var t = 0; t < 34; t++) {
+      if (c[t] > 4) { c[t] = 4; errs.push(NAMES[t] + ' 超过 4 张'); }
+      total += c[t];
+    }
+    return { counts: c, total: total, errs: errs };
+  }
+
+  function applyHandText() {
+    var input = $('handInput');
+    if (!input) return;
+    var r = parseHandText(input.value);
+    if (r.errs.length) {
+      $('parseMsg').textContent = '没认出来：' + r.errs.join('、');
+      $('parseMsg').style.display = 'block';
+      return;
+    }
+    if (r.total === 0) {
+      $('parseMsg').textContent = '先输入手牌，例如 123456789万123筒5筒';
+      $('parseMsg').style.display = 'block';
+      return;
+    }
+    var cap = need() + 1;
+    if (r.total > cap) {
+      $('parseMsg').textContent = '共 ' + r.total + ' 张，超过上限 ' + cap + ' 张，已截断';
+      $('parseMsg').style.display = 'block';
+    } else {
+      $('parseMsg').style.display = 'none';
+    }
+    state.counts = r.counts;
+    // 超出上限时从后往前裁
+    var t = 33;
+    while (handTotal() > cap && t >= 0) {
+      while (state.counts[t] > 0 && handTotal() > cap) state.counts[t]--;
+      t--;
+    }
+    state.history.push({ type: 'bulk' });
+    input.value = '';
+    render();
+  }
+
+
+  function applyDraw() {
+    var input = $('handInput');
+    if (!input) return;
+    var r = parseHandText(input.value);
+    if (r.total !== 1) {
+      $('parseMsg').textContent = r.total === 0 ? '输入一张牌，比如 5筒 或 东' : '一次只摸一张';
+      $('parseMsg').style.display = 'block';
+      return;
+    }
+    var cap = need() + 1;
+    if (handTotal() >= cap) {
+      $('parseMsg').textContent = '手牌已经 ' + handTotal() + ' 张，先打出一张再摸';
+      $('parseMsg').style.display = 'block';
+      return;
+    }
+    var tile = -1;
+    for (var t = 0; t < 34; t++) if (r.counts[t] > 0) { tile = t; break; }
+    if (tile < 0) return;
+    if (state.counts[tile] >= 4) {
+      $('parseMsg').textContent = NAMES[tile] + ' 已有 4 张';
+      $('parseMsg').style.display = 'block';
+      return;
+    }
+    state.counts[tile]++;
+    state.history.push({ type: 'add', tile: tile });
+    input.value = '';
+    $('parseMsg').style.display = 'none';
+    render();
+  }
+
   function addTile(t) {
     if (state.counts[t] >= 4) return;
     if (handTotal() >= need() + 1) return;
@@ -113,7 +252,8 @@
     var h = state.history.pop();
     if (!h) return;
     if (h.type === 'add') state.counts[h.tile]--;
-    else state.counts[h.tile]++;
+    else if (h.type === 'rem') state.counts[h.tile]++;
+    // bulk 无法回退，跳过
     render();
   }
 
@@ -217,7 +357,7 @@
       html += '<div class="discard-list">';
       rec.slice(0, 8).forEach(function (r, i) {
         var f = faceOf(r.tile);
-        html += '<div class="discard-row' + (i === 0 ? ' best' : '') + '">';
+        html += '<button type="button" class="discard-row' + (i === 0 ? ' best' : '') + '" data-discard="' + r.tile + '">';
         html += '<span class="d-left"><span class="mini suit-' + suitOf(r.tile) + '">' +
           (f.honor ? '<span class="honor-char">' + f.honor + '</span>' : '<span class="num">' + f.num + '</span><span class="suit">' + f.suit + '</span>') +
           '</span>打 ' + NAMES[r.tile] + (i === 0 ? '<span class="badge-rec">推荐</span>' : '') + '</span>';
@@ -225,12 +365,20 @@
         if (r.sh === 0 && r.waits.length) {
           html += '<br>听 ' + r.waits.map(function (x) { return NAMES[x.tile] + '×' + x.count; }).join('、');
         }
-        html += '</span></div>';
+        html += '</span></button>';
       });
       html += '</div>';
     }
 
     box.innerHTML = html;
+  }
+
+  function bindDiscardButtons() {
+    document.querySelectorAll('[data-discard]').forEach(function (b) {
+      b.addEventListener('click', function () {
+        removeTile(Number(b.dataset.discard));
+      });
+    });
   }
 
   function render() {
@@ -241,6 +389,7 @@
     renderTiles();
     renderTray();
     renderResult();
+    bindDiscardButtons();
     saveState();
   }
 
@@ -252,6 +401,19 @@
   });
   $('undoBtn').addEventListener('click', undo);
   $('clearBtn').addEventListener('click', clearAll);
+  if ($('handApply')) $('handApply').addEventListener('click', applyHandText);
+  if ($('handDraw')) $('handDraw').addEventListener('click', applyDraw);
+  if ($('handInput')) $('handInput').addEventListener('input', function () {
+    var v = this.value.trim();
+    var r = parseHandText(v);
+    if (r.total === 1 && r.errs.length === 0 && v.length > 0) {
+      // 只输了一张牌时自动当作摸牌
+      setTimeout(function () { if ($('handInput').value.trim() === v) applyDraw(); }, 450);
+    }
+  });
+  if ($('handInput')) $('handInput').addEventListener('keydown', function (e) {
+    if (e.key === 'Enter') { e.preventDefault(); applyHandText(); }
+  });
 
   render();
 })();

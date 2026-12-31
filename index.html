@@ -31,8 +31,23 @@
 
   <section class="card" aria-label="输入手牌">
     <div class="card-title">
-      <b>点牌加入手牌</b>
+      <b>输入手牌</b>
       <span id="handCounter">0 / 13 张</span>
+    </div>
+
+    <div class="bulk">
+      <input id="handInput" type="text" inputmode="text" autocomplete="off" autocapitalize="off" spellcheck="false"
+             placeholder="整手输入：123456789万123筒5筒 或 东东东">
+      <div class="bulk-actions">
+        <button type="button" id="handApply">整手填入</button>
+        <button type="button" id="handDraw">摸到一张</button>
+      </div>
+      <div class="parse-msg" id="parseMsg" style="display:none"></div>
+      <div class="hint">开局打一句话直接填入整副手牌；之后每摸一张，输进「摸到一张」即可。也支持 1m 2p 3s、东南西北中发白。</div>
+    </div>
+
+    <div class="card-title" style="margin-top:14px">
+      <b>或者点牌加入</b>
     </div>
 
     <div class="suit-row" id="rowMan">
@@ -52,7 +67,7 @@
       <div class="tiles" data-suit="honor"></div>
     </div>
 
-    <div class="hint">点一下加一张，再点同一张减一张；也可以点下面的手牌直接删掉。</div>
+    <div class="hint">点一下加一张，点下面的手牌直接删掉。</div>
 
     <div class="tray" id="tray" aria-label="当前手牌"></div>
 

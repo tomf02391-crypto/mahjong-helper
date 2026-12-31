@@ -353,6 +353,11 @@ header.top .sub {
   border-radius: 10px;
   background: var(--surface-2);
   text-align: left;
+  width: 100%;
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
 }
 
 .discard-row.best {
@@ -446,4 +451,54 @@ footer {
   .tile .suit { font-size: 9px; }
   .tile .honor-char { font-size: 14px; }
   .suit-tag { flex-basis: 22px; font-size: 11px; }
+}
+
+/* 批量输入区 */
+.bulk {
+  margin-bottom: 6px;
+}
+
+.bulk input {
+  width: 100%;
+  min-height: 48px;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--tile-bg);
+  color: var(--ink);
+  font-size: 16px;
+  font-family: inherit;
+  outline: none;
+}
+
+.bulk input:focus { border-color: var(--accent); box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 25%, transparent); }
+
+.bulk-actions {
+  display: flex;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.bulk-actions button {
+  flex: 1;
+  min-height: 44px;
+  border-radius: 10px;
+  border: 1px solid var(--border);
+  background: var(--surface-2);
+  font-weight: 600;
+}
+
+.bulk-actions button:first-child {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--accent-ink);
+}
+
+.parse-msg {
+  margin-top: 8px;
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--warn) 14%, transparent);
+  border: 1px solid color-mix(in srgb, var(--warn) 40%, var(--border));
+  font-size: 13px;
 }
